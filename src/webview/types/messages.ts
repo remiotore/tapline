@@ -193,6 +193,14 @@ export type HostMessage =
     | { type: 'fuzzFiles'; files: FuzzFile[] }
     /** Payloads of one wordlist, requested when the user opens it in the editor. */
     | { type: 'fuzzList'; path: string; words: string[] }
+    /** Wordlist directory: one entry per built-in or custom list. */
+    | { type: 'wordlists'; lists: WordlistDir[]; selected?: string; words?: string[] }
+    /** Payloads of one wordlist, sent in reply to `readWordlist`. */
+    | { type: 'wordList'; path: string; words: string[] }
+    /** Confirmation that a wordlist was saved (path of the list that changed). */
+    | { type: 'wordlistSaved'; path: string }
+    /** A save/reset/delete failure. */
+    | { type: 'wordlistError'; error: string }
     /** One message per payload, plus start and finish messages without a result. */
     | {
           type: 'fuzzStatus'
@@ -270,6 +278,18 @@ export type PanelMessage =
     | { type: 'pickFuzzFiles' }
     /** Load one wordlist's payloads for viewing or editing in the webview. */
     | { type: 'readFuzzList'; path: string }
+    /** Load one wordlist's payloads in the Wordlists panel editor. */
+    | { type: 'readWordlist'; path: string }
+    /** Persist edits to one wordlist. `words` is one entry per line. */
+    | { type: 'saveWordlist'; path: string; words: string[] }
+    /** Create a new empty custom wordlist (the host prompts for a name). */
+    | { type: 'newWordlist' }
+    /** Delete one custom wordlist. */
+    | { type: 'deleteWordlist'; path: string }
+    /** Revert one built-in wordlist to its default payloads (removes the override). */
+    | { type: 'resetWordlist'; path: string }
+    /** Revert every built-in override and clear every custom wordlist. */
+    | { type: 'resetAllWordlists' }
     | { type: 'startFuzz'; start: FuzzStart }
     | { type: 'stopFuzz' }
     /** Parse a curl command on the host (curlconverter) into a composer draft. */
@@ -340,6 +360,16 @@ export interface FuzzFile {
     path: string
     lines: number
     error?: string
+}
+
+/** One entry in the wordlist directory shown by the Wordlists panel. */
+export interface WordlistDir {
+    path: string
+    lines: number
+    /** True for a built-in list (e.g. `builtin/xss`), false for a custom one. */
+    builtin: boolean
+    /** True when a built-in list has edits saved as an override. */
+    modified: boolean
 }
 
 export type AttackMode = 'sniper' | 'batteringRam' | 'pitchfork' | 'clusterBomb'

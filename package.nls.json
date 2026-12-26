@@ -107,6 +107,7 @@
     "command.copyResponse": "Copy Response Body",
     "command.copyEnvironment": "Copy Proxy Environment",
     "command.settings": "Settings",
+    "command.wordlists": "Wordlists",
     "command.project.create": "New Project",
     "command.project.load": "Load Project",
     "command.project.rename": "Rename Project",

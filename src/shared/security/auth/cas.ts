@@ -62,7 +62,10 @@ export function casServicePathTraversal(request: ComposeRequest): [string, Compo
 export function casServiceOriginChange(request: ComposeRequest): [string, ComposeRequest][] {
     const base = new URL(request.url).pathname
     return [
-        ['CAS: service origin change', withPath(request, `${base}?service=https://{{OUT-OF-BAND}}/cb`)]
+        [
+            'CAS: service origin change',
+            withPath(request, `${base}?service=https://{{OUT-OF-BAND}}/cb`)
+        ]
     ]
 }
 

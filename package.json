@@ -470,6 +470,12 @@
                 "category": "Tapline"
             },
             {
+                "command": "tapline.wordlists",
+                "title": "%command.wordlists%",
+                "icon": "$(list-tree)",
+                "category": "Tapline"
+            },
+            {
                 "command": "tapline.project.create",
                 "title": "%command.project.create%",
                 "icon": "$(new-file)",

@@ -1,4 +1,5 @@
 import { SettingsPanel, synchronizeVSCodeProxy, updateVSCodeProxy } from './panels/settingsPanel'
+import { WordlistsPanel } from './panels/wordlistsPanel'
 import { preferences } from './preferences'
 import { oob } from './oob'
 import { applyOobToken } from './fuzzing'
@@ -292,6 +293,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Taplin
         })
     )
     const settingsPanel = new SettingsPanel(context, client)
+    const wordlistsPanel = new WordlistsPanel(context)
     const status = vscode.window.createStatusBarItem(
         'tapline.status',
         vscode.StatusBarAlignment.Left,
@@ -309,6 +311,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Taplin
         protos,
         panel,
         settingsPanel,
+        wordlistsPanel,
         { dispose: () => oob.stop() },
         status
     )
@@ -738,6 +741,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Taplin
     )
     command('tapline.securityCommon', (node?: TrafficNode) => runSecurityTest(node, 'auth::common'))
     command('tapline.settings', (draft?: ComposeDraft) => settingsPanel.show(draft))
+    command('tapline.wordlists', () => wordlistsPanel.show())
     command('tapline.rules', () => panel.showPane('rules'))
     command('tapline.stats', () => panel.showPane('stats'))
     command('tapline.project.create', async () => {
