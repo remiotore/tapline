@@ -75,7 +75,8 @@ const MODULE_OF_CATEGORY: Record<string, string> = {
 /** Settings controlled by a custom section, so the generic group must not repeat them. */
 const CUSTOM_CATEGORY_KEYS: Partial<Record<string, string[]>> = {
     waf: ['securityTests.waf', 'securityTests.waf.enabledTests'],
-    bypass403: ['securityTests.bypass403', 'securityTests.bypass403.enabledTests']
+    bypass403: ['securityTests.bypass403', 'securityTests.bypass403.enabledTests'],
+    wordlists: ['wordlists']
 }
 /** Number of selectable submodules shown inside each custom category section. */
 const SUBMODULE_COUNT: Record<string, number> = {
@@ -1077,14 +1078,11 @@ function WordlistsSettings({
         words: stored.get(wl.path) ?? wl.words
     }))
 
+    const [selected, setSelected] = useState<string | undefined>(undefined)
+    const [newName, setNewName] = useState('')
+
     function isCustom(path: string) {
         return !path.startsWith('builtin/')
-    }
-
-    const addWordlist = async () => {
-        const newPath = `custom/wordlist-${Date.now()}.txt`
-        const newWordlists = [...wordlists, { path: newPath, words: [] }]
-        save('wordlists', newWordlists)
     }
 
     const removeWordlist = (path: string) => {
@@ -1112,136 +1110,315 @@ function WordlistsSettings({
         save('wordlists', DEFAULT_WORDLISTS)
     }
 
+    const editorText = selected
+        ? typeof drafts[`wordlists:${selected}`] === 'string'
+            ? (drafts[`wordlists:${selected}`] as string)
+            : (stored.get(selected) ?? []).join('\n')
+        : ''
+    const isBuiltin = selected ? selected.startsWith('builtin/') : false
+
+    const saveSelected = () => {
+        if (!selected) return
+        const words = editorText.split('\n').filter(Boolean)
+        if (isCustom(selected)) {
+            updateWordlist(selected, words)
+            const next = { ...drafts }
+            delete next[`wordlists:${selected}`]
+            setDrafts(next)
+        }
+        setSelected(undefined)
+    }
+
+    const cancelSelected = () => {
+        if (!selected) return
+        const next = { ...drafts }
+        delete next[`wordlists:${selected}`]
+        setDrafts(next)
+        setSelected(undefined)
+    }
+
+    const createWordlist = () => {
+        const name = newName.trim()
+        if (!name) return
+        const path = `custom/${name.replace(/\s+/g, '-').toLowerCase()}.txt`
+        if (wordlists.some((w) => w.path === path)) return
+        const newWordlists = [...wordlists, { path, words: [] }]
+        save('wordlists', newWordlists)
+        setNewName('')
+        setSelected(path)
+    }
+
     return (
-        <Section id="wordlists" title={zh ? '字典列表' : 'Wordlists'}>
-            <p className="settings-description muted">
-                {zh
-                    ? '管理用于模糊测试的自定义字典。内置字典是只读的，但在模糊测试视图中可用。'
-                    : 'Manage custom wordlists for fuzzing. Built-in wordlists are read-only but available in the Fuzz view.'}
-            </p>
-            {customWordlists.length > 0 && (
-                <div className="settings-category-group">
-                    <h4 className="settings-category-title">
-                        {zh ? '自定义字典' : 'Custom wordlists'}
-                    </h4>
-                    {customWordlists.map((wl) => (
-                        <div key={wl.path} className="settings-field">
-                            <div className="settings-row">
-                                <label htmlFor={`wordlist-${wl.path}`}>{wl.path}</label>
-                                <button
-                                    type="button"
-                                    className="button secondary"
-                                    disabled={pending}
-                                    onClick={() => {
-                                        setDrafts({
-                                            ...drafts,
-                                            [`wordlists:${wl.path}`]: wl.words.join('\n')
-                                        })
-                                    }}
-                                >
-                                    {zh ? '编辑' : 'Edit'}
-                                </button>
-                                <button
-                                    type="button"
-                                    className="button secondary"
-                                    disabled={pending}
-                                    onClick={() => removeWordlist(wl.path)}
-                                >
-                                    {zh ? '删除' : 'Remove'}
-                                </button>
-                            </div>
-                            {drafts[`wordlists:${wl.path}`] !== undefined && (
-                                <div className="settings-row">
-                                    <textarea
-                                        id={`wordlist-${wl.path}`}
-                                        value={drafts[`wordlists:${wl.path}`]}
-                                        onChange={(e) =>
-                                            setDrafts({
-                                                ...drafts,
-                                                [`wordlists:${wl.path}`]: e.target.value
-                                            })
-                                        }
-                                        rows={5}
-                                        style={{
-                                            width: '100%',
-                                            fontFamily: 'monospace',
-                                            fontSize: '12px'
-                                        }}
-                                        disabled={pending}
-                                    />
-                                    <div className="settings-row">
-                                        <button
-                                            type="button"
-                                            className="button"
-                                            disabled={pending}
-                                            onClick={() => {
-                                                const words = drafts[`wordlists:${wl.path}`]
-                                                    .split('\n')
-                                                    .filter(Boolean)
-                                                updateWordlist(wl.path, words)
-                                                const next = { ...drafts }
-                                                delete next[`wordlists:${wl.path}`]
-                                                setDrafts(next)
-                                            }}
-                                        >
-                                            {zh ? '保存' : 'Save'}
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="button secondary"
-                                            disabled={pending}
-                                            onClick={() => {
-                                                const next = { ...drafts }
-                                                delete next[`wordlists:${wl.path}`]
-                                                setDrafts(next)
-                                            }}
-                                        >
-                                            {zh ? '取消' : 'Cancel'}
-                                        </button>
-                                    </div>
-                                </div>
-                            )}
-                        </div>
+        <div style={{ display: 'flex', gap: '16px', height: '100%', minHeight: 0 }}>
+            <aside
+                style={{
+                    flex: 1,
+                    minWidth: 0,
+                    overflowY: 'auto',
+                    borderRight: '1px solid var(--border)',
+                    padding: '0 12px 12px 0',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '10px'
+                }}
+            >
+                <h4
+                    style={{
+                        margin: '0 0 6px 0',
+                        fontSize: 'var(--font-size-small)',
+                        fontWeight: '600',
+                        color: 'var(--vscode-descriptionForeground, var(--vscode-description-foreground))',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.2px'
+                    }}
+                >
+                    {zh ? 'Diccionarios integrados' : 'Built-in wordlists'}
+                </h4>
+                <ul
+                    style={{
+                        listStyle: 'none',
+                        padding: 0,
+                        margin: 0,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '4px'
+                    }}
+                >
+                    {builtinWordlists.map((wl) => (
+                        <li
+                            key={wl.path}
+                            style={{
+                                padding: '6px 8px',
+                                borderRadius: 'var(--radius)',
+                                cursor: 'pointer',
+                                fontSize: 'var(--font-size-small)',
+                                border:
+                                    selected === wl.path
+                                        ? '1px solid var(--vscode-focusBorder)'
+                                        : '1px solid transparent',
+                                background:
+                                    selected === wl.path
+                                        ? 'var(--vscode-list-activeSelectionBackground, var(--vscode-selectionBackground))'
+                                        : 'transparent',
+                                color:
+                                    selected === wl.path
+                                        ? 'var(--vscode-list-activeSelectionForeground, var(--vscode-selectionForeground))'
+                                        : 'var(--vscode-foreground)'
+                            }}
+                            onClick={() => {
+                                setSelected(wl.path)
+                                setNewName('')
+                            }}
+                        >
+                            {wl.path}
+                            <span
+                                style={{
+                                    color: 'var(--vscode-descriptionForeground, var(--vscode-description-foreground))',
+                                    fontSize: 'var(--font-size-small)',
+                                    marginLeft: '6px'
+                                }}
+                            >
+                                ({wl.words.length} {zh ? 'cargas' : 'payloads'})
+                            </span>
+                        </li>
                     ))}
-                </div>
-            )}
-            {builtinWordlists.length > 0 && (
-                <div className="settings-category-group">
-                    <h4 className="settings-category-title">
-                        {zh ? '内置字典' : 'Built-in wordlists'}
-                    </h4>
-                    {builtinWordlists.map((wl) => {
-                        return (
-                            <div key={wl.path} className="settings-field">
-                                <div className="settings-row">
-                                    <span>
-                                        {wl.path} ({wl.words.length} {zh ? '载荷' : 'payloads'})
-                                    </span>
-                                </div>
-                            </div>
-                        )
-                    })}
-                </div>
-            )}
-            <div className="settings-row">
-                <button
-                    type="button"
-                    className="button secondary"
-                    disabled={pending}
-                    onClick={addWordlist}
+                </ul>
+                <h4
+                    style={{
+                        margin: '0 0 6px 0',
+                        fontSize: 'var(--font-size-small)',
+                        fontWeight: '600',
+                        color: 'var(--vscode-descriptionForeground, var(--vscode-description-foreground))',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.2px'
+                    }}
                 >
-                    {zh ? '添加字典…' : 'Add wordlist…'}
-                </button>
-                <button
-                    type="button"
-                    className="button secondary"
-                    disabled={pending}
-                    onClick={resetWordlists}
+                    {zh ? 'Diccionarios personalizados' : 'Custom wordlists'}
+                </h4>
+                <ul
+                    style={{
+                        listStyle: 'none',
+                        padding: 0,
+                        margin: 0,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '4px'
+                    }}
                 >
-                    {zh ? '重置为默认值' : 'Reset to defaults'}
-                </button>
-            </div>
-        </Section>
+                    {customWordlists.map((wl) => (
+                        <li
+                            key={wl.path}
+                            style={{ display: 'flex', gap: '6px', alignItems: 'center' }}
+                        >
+                            <span
+                                style={{
+                                    flex: 1,
+                                    cursor: 'pointer',
+                                    fontSize: 'var(--font-size-small)',
+                                    padding: '4px 6px',
+                                    borderRadius: 'var(--radius)',
+                                    border:
+                                        selected === wl.path
+                                            ? '1px solid var(--vscode-focusBorder)'
+                                            : '1px solid transparent',
+                                    background:
+                                        selected === wl.path
+                                            ? 'var(--vscode-list-activeSelectionBackground, var(--vscode-selectionBackground))'
+                                            : 'transparent',
+                                    color:
+                                        selected === wl.path
+                                            ? 'var(--vscode-list-activeSelectionForeground, var(--vscode-selectionForeground))'
+                                            : 'var(--vscode-foreground)'
+                                }}
+                                onClick={() => setSelected(wl.path)}
+                            >
+                                {wl.path}
+                            </span>
+                            <button
+                                type="button"
+                                style={{
+                                    padding: '2px 6px',
+                                    fontSize: 'var(--font-size-small)',
+                                    cursor: 'pointer',
+                                    background: 'transparent',
+                                    border: '1px solid var(--border)',
+                                    borderRadius: 'var(--radius)',
+                                    color: 'var(--vscode-foreground)'
+                                }}
+                                onClick={() => removeWordlist(wl.path)}
+                            >
+                                ×
+                            </button>
+                        </li>
+                    ))}
+                    {customWordlists.length === 0 && (
+                        <p
+                            style={{
+                                fontSize: 'var(--font-size-small)',
+                                color: 'var(--vscode-descriptionForeground, var(--vscode-description-foreground))',
+                                margin: 0
+                            }}
+                        >
+                            {zh ? 'Ninguno' : 'None'}
+                        </p>
+                    )}
+                </ul>
+            </aside>
+            <main
+                style={{
+                    flex: 1,
+                    minWidth: 0,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '10px',
+                    padding: '0 0 0 16px'
+                }}
+            >
+                <div
+                    style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}
+                >
+                    <input
+                        type="text"
+                        value={newName}
+                        onChange={(e) => setNewName(e.target.value)}
+                        placeholder={zh ? 'Nombre del nuevo diccionario' : 'New wordlist name'}
+                        style={{
+                            flex: 1,
+                            minWidth: 140,
+                            padding: '6px 8px',
+                            fontSize: 'var(--font-size-small)',
+                            border: '1px solid var(--border)',
+                            borderRadius: 'var(--radius)'
+                        }}
+                    />
+                    <button
+                        type="button"
+                        disabled={!newName.trim() || pending}
+                        onClick={createWordlist}
+                        style={{ padding: '6px 10px', fontSize: 'var(--font-size-small)' }}
+                    >
+                        {zh ? 'Crear' : 'Create'}
+                    </button>
+                </div>
+                {selected ? (
+                    <>
+                        <textarea
+                            value={editorText}
+                            onChange={(e) =>
+                                setDrafts({
+                                    ...drafts,
+                                    [`wordlists:${selected}`]: e.target.value
+                                })
+                            }
+                            style={{
+                                flex: 1,
+                                minHeight: 300,
+                                fontFamily: 'var(--vscode-editor-font-family, monospace)',
+                                fontSize: 'var(--vscode-editor-font-size, 12px)',
+                                lineHeight: 1.5,
+                                padding: '8px',
+                                border: '1px solid var(--border)',
+                                borderRadius: 'var(--radius)',
+                                resize: 'vertical'
+                            }}
+                            disabled={pending}
+                            spellCheck={false}
+                        />
+                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                            <button
+                                type="button"
+                                disabled={isBuiltin || pending}
+                                onClick={saveSelected}
+                                style={{ padding: '6px 12px', fontSize: 'var(--font-size-small)' }}
+                            >
+                                {zh ? 'Guardar' : 'Save'}
+                            </button>
+                            <button
+                                type="button"
+                                className="button secondary"
+                                disabled={pending}
+                                onClick={cancelSelected}
+                                style={{ padding: '6px 12px', fontSize: 'var(--font-size-small)' }}
+                            >
+                                {zh ? 'Cancelar' : 'Cancel'}
+                            </button>
+                            <button
+                                type="button"
+                                className="button secondary"
+                                disabled={pending}
+                                onClick={resetWordlists}
+                                style={{ padding: '6px 12px', fontSize: 'var(--font-size-small)' }}
+                            >
+                                {zh ? 'Reestablecer a predeterminados' : 'Reset to defaults'}
+                            </button>
+                        </div>
+                        <p
+                            style={{
+                                fontSize: 'var(--font-size-small)',
+                                color: 'var(--vscode-descriptionForeground, var(--vscode-description-foreground))',
+                                margin: '6px 0 0 0'
+                            }}
+                        >
+                            {zh
+                                ? 'Los diccionarios integrados son de solo lectura.'
+                                : 'Built-in wordlists are read-only.'}
+                        </p>
+                    </>
+                ) : (
+                    <p
+                        style={{
+                            fontSize: 'var(--font-size-small)',
+                            color: 'var(--vscode-descriptionForeground, var(--vscode-description-foreground))',
+                            margin: 0
+                        }}
+                    >
+                        {zh
+                            ? 'Selecciona un diccionario integrado para cargar sus cargas.'
+                            : 'Select a built-in wordlist to load its payloads.'}
+                    </p>
+                )}
+            </main>
+        </div>
     )
 }
 
