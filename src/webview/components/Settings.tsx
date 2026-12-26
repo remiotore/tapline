@@ -14,6 +14,7 @@ import {
     isAuthTestsPreferenceKey
 } from '../../shared/preferences'
 import { WAF_SUBMODULES, BYPASS403_SUBMODULES } from '../../shared/security'
+import { COOKIE_SUBMODULES } from '../../shared/security/auth/cookie'
 import { authTests, type AuthTest } from '../lib/authTests'
 import { DEFAULT_WORDLISTS } from '../../shared/defaultWordlists'
 import {
@@ -76,12 +77,35 @@ const MODULE_OF_CATEGORY: Record<string, string> = {
 const CUSTOM_CATEGORY_KEYS: Partial<Record<string, string[]>> = {
     waf: ['securityTests.waf', 'securityTests.waf.enabledTests'],
     bypass403: ['securityTests.bypass403', 'securityTests.bypass403.enabledTests'],
-    wordlists: ['wordlists']
+    wordlists: ['wordlists'],
+    cookies: ['cookies.enabled', 'cookies.filter']
+}
+const COOKIE_LABELS: Record<string, { en: string; zh: string }> = {
+    'auth::cookie.base64-tamper': { en: 'Base64 tamper', zh: 'Base64 篡改' },
+    'auth::cookie.base64url-tamper': { en: 'Base64URL tamper', zh: 'Base64URL 篡改' },
+    'auth::cookie.hex-tamper': { en: 'Hex tamper', zh: '十六进制篡改' },
+    'auth::cookie.url-encoded-tamper': { en: 'URL-encoded tamper', zh: 'URL 编码篡改' },
+    'auth::cookie.json-tamper': { en: 'JSON tamper', zh: 'JSON 篡改' },
+    'auth::cookie.jwt-in-cookie': { en: 'JWT in cookie', zh: 'Cookie 中的 JWT' },
+    'auth::cookie.null-byte': { en: 'Null byte', zh: '空字节' },
+    'auth::cookie.truncation': { en: 'Truncation', zh: '截断' },
+    'auth::cookie.quoted-string': { en: 'Quoted string', zh: '带引号字符串' },
+    'auth::cookie.name-case': { en: 'Name case', zh: '名称大小写' },
+    'auth::cookie.signature-strip': { en: 'Signature strip', zh: '签名剥离' },
+    'auth::cookie.duplicate-name': { en: 'Duplicate name', zh: '重复名称' },
+    'auth::cookie.prefix-confusion': { en: 'Prefix confusion', zh: '前缀混淆' },
+    'auth::cookie.httponly-strip': { en: 'HttpOnly strip', zh: 'HttpOnly 剥离' },
+    'auth::cookie.samesite-strip': { en: 'SameSite strip', zh: 'SameSite 剥离' },
+    'auth::cookie.domain-override': { en: 'Domain override', zh: '域覆盖' },
+    'auth::cookie.path-override': { en: 'Path override', zh: '路径覆盖' },
+    'auth::cookie.php-serialized': { en: 'PHP serialized', zh: 'PHP 序列化' },
+    'auth::cookie.java-serialized': { en: 'Java serialized', zh: 'Java 序列化' }
 }
 /** Number of selectable submodules shown inside each custom category section. */
 const SUBMODULE_COUNT: Record<string, number> = {
     waf: WAF_SUBMODULES.length,
-    bypass403: BYPASS403_SUBMODULES.length
+    bypass403: BYPASS403_SUBMODULES.length,
+    cookies: COOKIE_SUBMODULES.length
 }
 
 /** `NAME=value` rows for one set of profiles, resolved against this machine. */
@@ -292,7 +316,7 @@ export function Settings({
                                     'common'
                                 ].includes(item.id)
                                     ? authTestsByModule.get(MODULE_OF_CATEGORY[item.id])!.length
-                                    : ['fuzzing', 'waf', 'bypass403'].includes(item.id)
+                                    : ['fuzzing', 'waf', 'bypass403', 'cookies'].includes(item.id)
                                       ? (SUBMODULE_COUNT[item.id] ??
                                         Object.values(settingsCatalog).filter(
                                             (v) => v.category === item.id
@@ -467,7 +491,6 @@ export function Settings({
                             zh={zh}
                         />
                     )}
-
                     {category === 'wordlists' && (
                         <WordlistsSettings
                             values={values ?? {}}
@@ -488,6 +511,20 @@ export function Settings({
                             values={values ?? {}}
                             drafts={drafts}
                             setDrafts={setDrafts}
+                            save={save}
+                            pending={pending}
+                            zh={zh}
+                        />
+                    )}
+                    {category === 'cookies' && (
+                        <SecurityModuleSection
+                            module="cookies"
+                            title={zh ? 'Cookie' : 'Cookies'}
+                            masterKey="cookies.enabled"
+                            enabledKey="cookies.filter"
+                            tests={COOKIE_SUBMODULES}
+                            labels={COOKIE_LABELS}
+                            values={values ?? {}}
                             save={save}
                             pending={pending}
                             zh={zh}
