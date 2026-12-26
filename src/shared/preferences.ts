@@ -1,6 +1,6 @@
 import { NOISE_GROUPS, noisePatternsPreferenceKey, noisePreferenceKey } from './noise'
 import { DEFAULT_HIDDEN_HEADERS } from './hiddenHeaders'
-import { WAF_SUBMODULES, BYPASS403_SUBMODULES } from './security'
+import { WAF_SUBMODULES, BYPASS403_SUBMODULES, COOKIE_SUBMODULES } from './security'
 
 /** Auth security test modules in catalog order: [module id, submodule count]. */
 export const AUTH_TEST_MODULES = [
@@ -518,7 +518,7 @@ export const preferenceSchema: Record<string, PreferenceSchema> = {
     'cookies.filter': {
         type: 'array',
         items: { type: 'string' },
-        default: [],
+        default: [...COOKIE_SUBMODULES],
         description: '%config.cookies.filter%'
     },
     'hiddenHeaders.enabled': {

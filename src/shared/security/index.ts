@@ -19,7 +19,7 @@ import { categorizedWsfedVariants } from './auth/wsfed'
 import { categorizedCasVariants } from './auth/cas'
 import { categorizedChainVariants } from './auth/chain'
 import { categorizedCommonVariants } from './auth/common'
-import { categorizedCookieVariants } from './auth/cookie'
+import { categorizedCookieVariants, type CookieSubmodule, COOKIE_SUBMODULES } from './auth/cookie'
 import { oauth2Variants } from './auth/oauth2'
 import { samlVariants } from './auth/saml'
 import { wsfedVariants } from './auth/wsfed'
@@ -31,7 +31,7 @@ export type { AuthModule } from './auth'
 export { detectAuthModules } from './auth'
 export type { WafSubmodule, WafSignal } from './auth/waf'
 export type { Bypass403Submodule } from './auth/bypass403'
-export { WAF_SUBMODULES, BYPASS403_SUBMODULES }
+export { WAF_SUBMODULES, BYPASS403_SUBMODULES, COOKIE_SUBMODULES }
 
 export type SecurityModule = AuthModule | 'security::bypass403' | 'security::waf' | 'auth::cookie'
 export type SecuritySubmodule = Bypass403Submodule | WafSubmodule
